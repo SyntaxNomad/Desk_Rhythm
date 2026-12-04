@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Rhythm</title>
+<style>
+/* One white screen, system font, black text, one orange for standing. Three tabs: Timer, History, Research. */
+:root{--bg:#ffffff;--ink:#1d1d1f;--grey:#6e6e73;--faint:#a1a1a6;--line:#e8e8ed;--tint:#f5f5f7;--stand:#e8590c;--stand-bg:#fff4ec;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased;transition:background .5s}
+body.alarm-stand{background:var(--stand-bg)}body.alarm-sit{background:var(--tint)}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.2;text-wrap:balance}
+a{color:var(--ink)}button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{max-width:640px;margin:0 auto;padding:20px 20px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+nav .name{font-weight:600;font-size:17px}
+nav .tabs{display:flex;gap:4px}
+nav .tabs a{text-decoration:none;color:var(--grey);padding:6px 12px;border-radius:8px;font-size:15px}
+nav .tabs a:hover{color:var(--ink)}
+nav .tabs a[aria-current="page"]{color:var(--ink);background:var(--tint);font-weight:500}
+main{max-width:640px;margin:0 auto;padding:0 20px 64px}
+</style>
+<nav>
+  <span class="name">Desk Rhythm</span>
+  <div class="tabs">
+    <a href="#timer" id="tab-timer">Timer</a>
+    <a href="#history" id="tab-history">History</a>
+    <a href="#research" id="tab-research">Research</a>
+  </div>
+</nav>
+
+<main>
+<style>
+.timer{padding-top:56px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.modes{display:inline-flex;background:var(--tint);border-radius:10px;padding:3px;margin-bottom:40px}
+.modes label{position:relative;padding:6px 16px;border-radius:8px;font-size:14px;color:var(--grey);cursor:pointer}
+.modes input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.modes label:has(input:checked){background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 3px rgb(0 0 0/.1)}
+.modes label:has(input:focus-visible){outline:2px solid var(--ink)}
+.modes label:has(input:disabled){cursor:default}
+.modes label:has(input:disabled:not(:checked)){opacity:.4}
+.word{font-size:22px;font-weight:500;color:var(--grey)}
+.word.stand{color:var(--stand)}.word.sit{color:var(--ink)}
+.count{font-size:clamp(88px,22vw,150px);font-weight:200;letter-spacing:-.04em;line-height:1;margin:4px 0 8px}
+.hint{color:var(--grey);font-size:15px;min-height:24px;margin:0}
+.hint b{color:var(--ink);font-weight:500}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+.btn{border:0;background:var(--tint);border-radius:999px;padding:12px 22px;font-size:15px;font-weight:500;cursor:pointer}
+.btn:hover{background:var(--line)}
+.btn.main{background:var(--ink);color:#fff;padding:14px 34px;font-size:17px}
+.btn.main:hover{background:#000}
+body.alarm-stand .btn.main{background:var(--stand)}
+.startAs{margin-top:18px;font-size:14px;color:var(--grey)}
+.startAs button{border:0;background:none;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px}
+.custom{display:flex;gap:16px;justify-content:center;margin:-24px 0 32px;font-size:14px;color:var(--grey)}
+.custom label{display:flex;gap:8px;align-items:center}
+.custom input{width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;text-align:center}
+.today{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);width:100%;display:flex;justify-content:center;gap:40px;font-size:14px;color:var(--grey)}
+.today b{display:block;color:var(--ink);font-size:20px;font-weight:500}
+.today .st b{color:var(--stand)}
+.sound{margin-top:20px;font-size:13px;color:var(--faint);display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.sound label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.sound input{accent-color:var(--ink)}
+</style>
+<section id="view-timer" class="timer" aria-live="polite">
+  <div class="modes" role="radiogroup" aria-label="Mode">
+    <label><input type="radio" name="mode" value="health" checked>Health 30/30</label>
+    <label><input type="radio" name="mode" value="focus">Focus 45/15</label>
+    <label><input type="radio" name="mode" value="custom">Custom</label>
+  </div>
+  <div class="custom" id="custom" hidden>
+    <label for="cSit">Sit <input id="cSit" type="number" min="5" max="120" value="30"> min</label>
+    <label for="cStand">Stand <input id="cStand" type="number" min="5" max="120" value="20"> min</label>
+  </div>
+  <div class="word" id="word">Sitting</div>
+  <div class="count num" id="count">30:00</div>
+  <p class="hint" id="hint">Then stand for 30 minutes.</p>
+  <div class="actions">
+    <button class="btn main" id="mainBtn" type="button">Start</button>
+    <button class="btn" id="pauseBtn" type="button" hidden>Pause</button>
+    <button class="btn" id="skipBtn" type="button" hidden>Switch now</button>
+    <button class="btn" id="stopBtn" type="button" hidden>Finish</button>
+  </div>
+  <div class="startAs" id="startAs">I'm standing right now. <button type="button" id="flipStart">Start standing instead</button></div>
+  <div class="today">
+    <div>Sat today<b class="num" id="tSit">0m</b></div>
+    <div class="st">Stood today<b class="num" id="tStand">0m</b></div>
+    <div>Switches<b class="num" id="tSw">0</b></div>
+  </div>
+  <div class="sound">
+    <label><input type="checkbox" id="soundOn" checked> Chime</label>
+    <label><input type="checkbox" id="notifOn"> Desktop notification</label>
+  </div>
+  <p class="hint" id="notifNote" hidden style="font-size:13px;margin-top:8px"></p>
+</section>
+
+<style>
+.hist{padding-top:40px;display:flex;flex-direction:column;gap:44px}
+.hHead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hist h1{font-size:28px}
+.hist .modes{margin:0}
+.insights{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:17px;line-height:1.45}
+.insights li{position:relative;padding-left:18px}
+.insights li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--stand)}
+.insights b{font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.sum div{font-size:14px;color:var(--grey)}
+.sum b{display:block;color:var(--ink);font-size:24px;font-weight:500}
+@media (max-width:520px){.sum{grid-template-columns:1fr 1fr}}
+.blk h2{font-size:15px;margin-bottom:4px}
+.blk .sub{font-size:14px;color:var(--grey);margin:0 0 16px}
+.chart{display:flex;align-items:flex-end;gap:4px;position:relative;border-bottom:1px solid var(--line)}
+.chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.chart .bar{min-height:0}
+.chart .bar.st{background:var(--stand)}
+.chart .bar.si{background:#d2d2d7}
+.chart .col > .bar:first-child{border-radius:3px 3px 0 0}
+.chart .col.none::after{content:"";height:2px;background:var(--line)}
+.chart .goal{position:absolute;left:0;right:0;border-top:1px dashed var(--faint);font-size:11px;color:var(--faint);pointer-events:none}
+.chart .goal span{position:absolute;right:0;top:-18px;background:#fff;padding-left:4px}
+.labels{display:flex;gap:4px;margin-top:6px;font-size:11px;color:var(--faint)}
+.labels span{flex:1;text-align:center;min-width:0;white-space:nowrap}
+.key{display:flex;gap:16px;font-size:13px;color:var(--grey);margin-top:10px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--line)}
+.split i{display:block;height:100%}
+.splitKey{display:flex;gap:20px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--grey)}
+.splitKey b{color:var(--ink);font-weight:500}
+details.days summary{cursor:pointer;font-size:15px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+details.days summary::-webkit-details-marker{display:none}
+details.days summary::after{content:"Show";font-weight:400;color:var(--grey);font-size:14px}
+details.days[open] summary::after{content:"Hide"}
+.list{border-top:1px solid var(--line);margin-top:12px}
+.row{display:grid;grid-template-columns:1fr auto auto auto;gap:20px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;align-items:baseline}
+.row .d{font-weight:500}.row span{color:var(--grey)}.row .s{color:var(--stand)}
+@media (max-width:480px){.row{grid-template-columns:1fr auto auto}.row .sw{display:none}}
+.empty{color:var(--grey);margin:0}
+.tools{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--faint)}
+.link{border:0;background:none;color:var(--faint);font-size:13px;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--ink)}
+.box{display:grid;gap:8px}
+.box textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--ink)}
+.box p{margin:0;font-size:13px;color:var(--grey)}
+</style>
+<section id="view-history" class="hist" hidden>
+  <div class="hHead">
+    <h1>History</h1>
+    <div class="modes" role="radiogroup" aria-label="Time range">
+      <label><input type="radio" name="range" value="week" checked>Week</label>
+      <label><input type="radio" name="range" value="month">Month</label>
+      <label><input type="radio" name="range" value="all">All time</label>
+    </div>
+  </div>
+
+  <ul class="insights" id="insights"></ul>
+
+  <div class="sum">
+    <div>Streak<b class="num" id="sStreak">0 days</b></div>
+    <div>Days used<b class="num" id="sDays">0</b></div>
+    <div>Stood<b class="num" id="sStood">0m</b></div>
+    <div>Per day used<b class="num" id="sAvg">0m</b></div>
+  </div>
+
+  <div class="blk">
+    <h2>Every day</h2>
+    <p class="sub" id="dailySub">Standing and sitting time, with the 2 hour standing target.</p>
+    <div class="chart" id="chDaily" style="height:160px"></div>
+    <div class="labels" id="lbDaily"></div>
+    <div class="key"><span><i style="background:var(--stand)"></i>Standing</span><span><i style="background:#d2d2d7"></i>Sitting</span></div>
+  </div>
+
+  <div class="blk">
+    <h2>Time of day</h2>
+    <p class="sub">When you use the timer, added up across the range.</p>
+    <div class="chart" id="chHours" style="height:100px"></div>
+    <div class="labels" id="lbHours"></div>
+  </div>
+
+  <div class="blk">
+    <h2>Day of the week</h2>
+    <p class="sub">Average standing on the days you used it.</p>
+    <div class="chart" id="chWeek" style="height:100px"></div>
+    <div class="labels" id="lbWeek"></div>
+  </div>
+
+  <div class="blk">
+    <h2>Modes</h2>
+    <p class="sub">Time spent in each mode.</p>
+    <div class="split" id="modeSplit"></div>
+    <div class="splitKey" id="modeKey"></div>
+  </div>
+
+  <details class="days">
+    <summary id="daysSum">Every day</summary>
+    <div class="list" id="list"></div>
+  </details>
+  <p class="empty" id="empty">Nothing yet. Every day you run the timer is saved here, in this browser.</p>
+
+  <div class="tools">
+    <button class="link" id="exportBtn" type="button">Copy backup</button>
+    <button class="link" id="importBtn" type="button">Restore backup</button>
+    <button class="link" id="clearBtn" type="button">Clear history</button>
+  </div>
+  <div class="box" id="exportBox" hidden>
+    <p id="exportMsg">Backup copied. Paste it into Restore backup on another browser or on your own copy of the site.</p>
+    <textarea id="exportText" readonly aria-label="Backup data"></textarea>
+  </div>
+  <div class="box" id="importBox" hidden>
+    <p>Paste a backup here. Days you already have keep whichever copy has more time logged.</p>
+    <textarea id="importText" aria-label="Backup to restore"></textarea>
+    <div class="tools"><button class="btn" id="importGo" type="button">Restore</button><span id="importMsg" style="align-self:center"></span></div>
+  </div>
+  <p class="empty" id="clearAsk" hidden>Delete all saved days? <button class="link" id="clearYes" type="button" style="color:var(--stand)">Yes, delete</button> <button class="link" id="clearNo" type="button">Keep</button></p>
+</section>
+
+<style>
+.res{padding-top:40px;max-width:600px}
+.res h1{font-size:28px;margin-bottom:12px}
+.res h2{font-size:19px;margin:36px 0 8px}
+.res p{margin:0 0 12px;color:#3a3a3c}
+.res .lead{font-size:18px;color:var(--ink)}
+.res .note{background:var(--tint);border-radius:10px;padding:14px 16px;font-size:15px}
+.res sup a{color:var(--grey);text-decoration:none;font-size:11px;padding:0 1px}
+.res ol{padding-left:20px;margin:0;font-size:14px;color:var(--grey);display:grid;gap:10px}
+.res ol a{color:var(--grey)}
+.res ol li:target{color:var(--ink)}
+</style>
+<article id="view-research" class="res" hidden>
+  <h1>Why these numbers</h1>
+  <p class="lead">Researchers mostly agree on three things: change position often, stand for a few hours a day, and don't expect standing to make you think better.</p>
+
+  <h2>Health, 30 minutes sitting, 30 standing</h2>
+  <p>A University of Waterloo position paper advises against staying in one posture for more than 30–40 minutes<sup><a href="#r2">2</a></sup>. Lab work from the same group puts a healthy sit-to-stand ratio between 1:1 and 1:3<sup><a href="#r3">3</a></sup>. The 2015 UK expert statement recommends building up to 2 hours of standing and light activity in a working day, then 4<sup><a href="#r1">1</a></sup>. Health mode meets all three and adds up to about 4 hours of standing in 8.</p>
+  <p>If standing hurts your back, sit early. In the Waterloo work, people whose backs hurt while standing were more likely to develop chronic problems later<sup><a href="#r3">3</a></sup>.</p>
+
+  <h2>Focus, 45 sitting, 15 standing</h2>
+  <p>Most controlled studies find no difference in thinking between sitting and standing<sup><a href="#r5">5</a>,<a href="#r6">6</a></sup>, and on hard tasks standing took more attention<sup><a href="#r7">7</a></sup>. So Focus mode keeps you seated for longer stretches of deep work and uses the standing time for lighter things like email, reading or calls. It still reaches the 2 hour starter target.</p>
+  <p class="note">I made up this split for the app. It isn't a protocol anyone has tested, and the 45 minute sitting blocks run past the 30–40 minute advice.</p>
+
+  <h2>Moving matters more than standing</h2>
+  <p>In a Mayo Clinic study, reasoning scores went up when people worked at desks that let them stand, step or walk<sup><a href="#r9">9</a></sup>. A small trial also found that a fixed 30 sitting, 15 standing routine eased lower back pain more than routines people picked for themselves<sup><a href="#r4">4</a></sup>. Shift your weight and walk around during calls when you can.</p>
+
+  <h2>Sources</h2>
+  <ol>
+    <li id="r1">Buckley JP et al. The sedentary office: an expert statement. <i>Br J Sports Med</i> 2015;49:1357–62. <a href="https://pubmed.ncbi.nlm.nih.gov/26034192/">PubMed</a></li>
+    <li id="r2">Fewster KM, Callaghan JP. Sit-stand workstations. CRE-MSD position paper, University of Waterloo, 2020. <a href="https://uwaterloo.ca/centre-of-research-expertise-for-the-prevention-of-musculoskeletal-disorders/sites/default/files/uploads/documents/4204-1_cre-msd_position_paper_2020_-_fewster_callaghan_sit-stand_workstations.pdf">PDF</a></li>
+    <li id="r3">Callaghan JP. How long should you stand rather than sit at your work station? University of Waterloo. <a href="https://uwaterloo.ca/news/how-long-should-you-stand-rather-sit-your-work-station">Summary</a></li>
+    <li id="r4">Brakenridge C et al. Do fixed or personalised sit-stand desk ratios improve lower back pain? A randomised trial. <i>Applied Ergonomics</i>. <a href="https://www.eurekalert.org/news-releases/1105605">Release</a></li>
+    <li id="r5">A randomised control trial of the cognitive effects of working seated versus standing. <i>Ergonomics</i> 2016;59(6):737–44. <a href="https://pubmed.ncbi.nlm.nih.gov/26413774/">PubMed</a></li>
+    <li id="r6">Does reducing sedentarity with standing desks hinder cognitive performance? <i>Human Factors</i> 2020;62(4):603–12. <a href="https://pubmed.ncbi.nlm.nih.gov/31593493/">PubMed</a></li>
+    <li id="r7">Effect of standing desk use on cognitive performance during high-demand tasks. <i>Applied Ergonomics</i> 2021;92:103306. <a href="https://pubmed.ncbi.nlm.nih.gov/33221499/">PubMed</a></li>
+    <li id="r8">An investigation into four different sit-stand workstation use schedules. <i>Ergonomics</i> 2018;61(2):243–54. <a href="https://pubmed.ncbi.nlm.nih.gov/28689467/">PubMed</a></li>
+    <li id="r9">Mayo Clinic study of standing, stepping and walking desks. News report. <a href="https://ca.sports.yahoo.com/news/desks-require-standing-moving-may-143306079.html">Article</a></li>
+  </ol>
+  <p style="margin-top:24px;font-size:13px;color:var(--faint)">A timing aid, not medical advice.</p>
+</article>
+</main>
+
+<script>
+/* ENGINE-START */
+function createEngine(){
+  const e={status:'idle',posture:'sit',cfg:{sit:30,stand:30},phaseStart:0,phaseEnd:0,remaining:0,last:0,totals:{sit:0,stand:0}};
+  const flip=p=>p==='sit'?'stand':'sit';
+  const dur=p=>e.cfg[p]*60000;
+  function acc(t){
+    const dt=Math.max(0,Math.min(t-e.last,65000)); e.last=t;
+    if(e.status==='running'||e.status==='alarm') e.totals[e.posture]+=dt;
+  }
+  function begin(p,t){e.posture=p;e.phaseStart=t;e.phaseEnd=t+dur(p);e.status='running';}
+  e.start=(p,cfg,t)=>{e.cfg=cfg;e.last=t;begin(p,t);};
+  e.tick=t=>{acc(t); if(e.status==='running'&&t>=e.phaseEnd){e.status='alarm';return 'alarm';} return null;};
+  e.pause=t=>{acc(t); if(e.status==='running'){e.remaining=e.phaseEnd-t;e.status='paused';}};
+  e.resume=t=>{if(e.status==='paused'){e.last=t;e.phaseEnd=t+e.remaining;e.status='running';}};
+  e.ack=t=>{acc(t); if(e.status==='alarm') begin(flip(e.posture),t);};
+  e.skip=t=>{acc(t); if(e.status!=='idle') begin(flip(e.posture),t);};
+  e.stop=()=>{e.status='idle';};
+  e.remainingMs=t=>e.status==='paused'?e.remaining:e.status==='alarm'?0:e.status==='running'?Math.max(0,e.phaseEnd-t):0;
+  e.overdueMs=t=>e.status==='alarm'?Math.max(0,t-e.phaseEnd):0;
+  e.progress=t=>{const d=dur(e.posture);return d?Math.min(1,Math.max(0,1-e.remainingMs(t)/d)):0;};
+  return e;
+}
+function fmt(ms){const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function fmtMin(ms){const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+'m';}
+/* ENGINE-END */
+
+/* STATS-START */
+function blankDay(){return {sit:0,stand:0,switches:0,sessions:0,hourSit:Array(24).fill(0),hourStand:Array(24).fill(0),mode:{health:0,focus:0,custom:0},resp:{n:0,ms:0,fast:0}};}
+function normDay(s){
+  const d=blankDay();if(!s||typeof s!=='object')return d;
+  ['sit','stand','switches','sessions'].forEach(k=>d[k]=Math.max(0,+s[k]||0));
+  ['hourSit','hourStand'].forEach(k=>{if(Array.isArray(s[k])&&s[k].length===24)d[k]=s[k].map(v=>Math.max(0,+v||0));});
+  if(s.mode)['health','focus','custom'].forEach(k=>d.mode[k]=Math.max(0,+s.mode[k]||0));
+  if(s.resp)['n','ms','fast'].forEach(k=>d.resp[k]=Math.max(0,+s.resp[k]||0));
+  return d;
+}
+const isUsed=r=>!!r&&r.sit+r.stand>=60000;
+function dkey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function shift(d,n){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);return x;}
+/* range: list of {d,k,r} for n days ending at `now` */
+function windowDays(days,now,n){const out=[];for(let i=n-1;i>=0;i--){const d=shift(now,-i),k=dkey(d);out.push({d,k,r:days[k]||null});}return out;}
+function streak(days,now){
+  let i=isUsed(days[dkey(now)])?0:1,s=0;
+  while(isUsed(days[dkey(shift(now,-i))])){s++;i++;}
+  return s;
+}
+function summarize(win){
+  const a={stand:0,sit:0,used:0,goal:0,hourSit:Array(24).fill(0),hourStand:Array(24).fill(0),wd:Array.from({length:7},()=>({stand:0,n:0})),mode:{health:0,focus:0,custom:0},resp:{n:0,ms:0,fast:0},switches:0};
+  win.forEach(({d,r})=>{
+    if(!r)return;
+    a.stand+=r.stand;a.sit+=r.sit;a.switches+=r.switches;
+    for(let h=0;h<24;h++){a.hourSit[h]+=r.hourSit[h];a.hourStand[h]+=r.hourStand[h];}
+    ['health','focus','custom'].forEach(k=>a.mode[k]+=r.mode[k]);
+    ['n','ms','fast'].forEach(k=>a.resp[k]+=r.resp[k]);
+    if(isUsed(r)){a.used++;if(r.stand>=7200000)a.goal++;const w=(d.getDay()+6)%7;a.wd[w].stand+=r.stand;a.wd[w].n++;}
+  });
+  return a;
+}
+const WD=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function insights(a,prev,n,label){
+  const out=[];
+  if(!a.used)return ['Your patterns show up here after a few days of using the timer.'];
+  out.push('You used Desk Rhythm on <b>'+a.used+' of the last '+n+' days</b>'+(a.goal?', and stood for 2 hours or more on '+a.goal+' of them.':'.'));
+  if(prev&&prev.used){
+    const now=a.stand/a.used,before=prev.stand/prev.used,ch=Math.round((now-before)/before*100);
+    if(before>0&&Math.abs(ch)>=5)out.push('You stood <b>'+Math.abs(ch)+'% '+(ch>0?'more':'less')+'</b> per day than the '+label+' before.');
+  }
+  const tot=a.hourSit.map((v,h)=>v+a.hourStand[h]);
+  if(tot.some(v=>v>0)){
+    let best=0;for(let h=1;h<24;h++)if(a.hourStand[h]>a.hourStand[best])best=h;
+    if(a.hourStand[best]>0)out.push('You stand most between <b>'+String(best).padStart(2,'0')+':00 and '+String((best+1)%24).padStart(2,'0')+':00</b>.');
+  }
+  const wds=a.wd.map((w,i)=>({i,avg:w.n?w.stand/w.n:0,n:w.n})).filter(w=>w.n);
+  if(wds.length>=3){const b=wds.reduce((x,y)=>y.avg>x.avg?y:x);out.push('<b>'+WD[b.i]+'s</b> are your best standing days, at '+fmtMin(b.avg)+' on average.');}
+  if(a.resp.n>=3){const s=Math.round(a.resp.ms/a.resp.n/1000);out.push('After the chime you switch in <b>'+(s<60?s+' seconds':fmtMin(s*1000))+'</b> on average, within a minute '+Math.round(a.resp.fast/a.resp.n*100)+'% of the time.');}
+  return out;
+}
+/* STATS-END */
+
+const MODES={health:{sit:30,stand:30},focus:{sit:45,stand:15}};
+const MODE_NAME={health:'Health',focus:'Focus',custom:'Custom'};
+const CUE={sit:'Lower the desk, then press the button.',stand:'Raise the desk, then press the button.'};
+const PREFIX='deskrhythm:v1:';
+const DAY_RE=/^deskrhythm:v1:\d{4}-\d\d-\d\d$/;
+const $=id=>document.getElementById(id);
+const el={word:$('word'),count:$('count'),hint:$('hint'),main:$('mainBtn'),pause:$('pauseBtn'),skip:$('skipBtn'),stop:$('stopBtn'),startAs:$('startAs'),flipStart:$('flipStart'),custom:$('custom'),cSit:$('cSit'),cStand:$('cStand'),tSit:$('tSit'),tStand:$('tStand'),tSw:$('tSw'),soundOn:$('soundOn'),notifOn:$('notifOn'),notifNote:$('notifNote')};
+const eng=createEngine();
+let ctx=null,alarmTimer=null,worker=null,dayKey=dkey(new Date()),lastSave=0,startPos='sit',day=blankDay(),sessionMode='health',current='timer';
+
+function clock(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function store(k,v){try{if(v===undefined){const r=localStorage.getItem(k);return r?JSON.parse(r):null;}localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
+function unstore(k){try{localStorage.removeItem(k);}catch(e){}}
+function clampMin(v,d){v=parseInt(v,10);return isNaN(v)?d:Math.min(120,Math.max(5,v));}
+function mode(){return document.querySelector('input[name="mode"]:checked').value;}
+function cfg(){const m=mode();return m==='custom'?{sit:clampMin(el.cSit.value,30),stand:clampMin(el.cStand.value,20)}:MODES[m];}
+const flip=p=>p==='sit'?'stand':'sit';
+
+/* Move time the engine just counted into today's hour and mode buckets */
+function sync(){
+  const ds=eng.totals.sit-day.sit,dt=eng.totals.stand-day.stand,h=new Date().getHours();
+  if(ds>0)day.hourSit[h]+=ds;if(dt>0)day.hourStand[h]+=dt;
+  if(ds+dt>0)day.mode[sessionMode]+=ds+dt;
+  day.sit=eng.totals.sit;day.stand=eng.totals.stand;
+}
+function loadDay(){day=normDay(store(PREFIX+dayKey));eng.totals.sit=day.sit;eng.totals.stand=day.stand;}
+function saveSession(){
+  if(eng.status==='idle'){unstore(PREFIX+'session');return;}
+  store(PREFIX+'session',{status:eng.status,posture:eng.posture,cfg:eng.cfg,phaseEnd:eng.phaseEnd,remaining:eng.remaining,mode:sessionMode,savedAt:Date.now()});
+}
+function saveDay(force){const n=Date.now();if(!force&&n-lastSave<10000)return;lastSave=n;store(PREFIX+dayKey,day);saveSession();}
+
+function chime(up){
+  if(!el.soundOn.checked||!ctx)return;
+  try{(up?[523.25,659.25,783.99]:[783.99,659.25,523.25]).forEach((f,i)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(),t0=ctx.currentTime+i*.2;
+    o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.03);g.gain.exponentialRampToValueAtTime(.001,t0+.45);
+    o.connect(g).connect(ctx.destination);o.start(t0);o.stop(t0+.5);});}catch(e){}
+}
+function notify(n){if(!el.notifOn.checked)return;try{if('Notification' in window&&Notification.permission==='granted')new Notification(n==='stand'?'Time to stand':'Time to sit',{body:'Move your desk, then press the button.',tag:'deskrhythm'});}catch(e){}}
+function onAlarm(){const n=flip(eng.posture);chime(n==='stand');notify(n);clearInterval(alarmTimer);alarmTimer=setInterval(()=>chime(n==='stand'),6000);}
+function clearAlarm(){clearInterval(alarmTimer);alarmTimer=null;}
+
+function render(){
+  const t=Date.now(),st=eng.status,idle=st==='idle',c=idle?cfg():eng.cfg;
+  document.body.classList.toggle('alarm-stand',st==='alarm'&&eng.posture==='sit');
+  document.body.classList.toggle('alarm-sit',st==='alarm'&&eng.posture==='stand');
+  document.querySelectorAll('input[name="mode"]').forEach(i=>i.disabled=!idle);
+  el.custom.hidden=!(idle&&mode()==='custom');
+  el.startAs.hidden=!idle;
+  el.pause.hidden=!(st==='running'||st==='paused');el.pause.textContent=st==='paused'?'Resume':'Pause';
+  el.skip.hidden=idle||st==='alarm';el.stop.hidden=idle;
+  if(idle){
+    const p=startPos;
+    el.word.textContent=p==='sit'?'Sitting':'Standing';el.word.className='word '+p;
+    el.count.textContent=fmt(c[p]*60000);
+    el.hint.textContent='Then '+flip(p)+' for '+c[flip(p)]+' minutes.';
+    el.startAs.firstChild.textContent=p==='sit'?"I'm standing right now. ":"I'm sitting right now. ";
+    el.flipStart.textContent=p==='sit'?'Start standing instead':'Start sitting instead';
+    el.main.hidden=false;el.main.textContent='Start';document.title='Desk Rhythm';
+  }else if(st==='alarm'){
+    const n=flip(eng.posture);
+    el.word.textContent=n==='stand'?'Time to stand':'Time to sit';el.word.className='word '+n;
+    el.count.textContent=fmt(c[n]*60000);
+    el.hint.textContent=CUE[n];
+    el.main.hidden=false;el.main.textContent=n==='stand'?"I'm standing":"I'm sitting";
+    document.title=(n==='stand'?'Stand up':'Sit down')+' · Desk Rhythm';
+  }else{
+    const p=eng.posture,rem=eng.remainingMs(t);
+    el.word.textContent=p==='sit'?'Sitting':'Standing';el.word.className='word '+p;
+    el.count.textContent=fmt(rem);
+    el.hint.innerHTML=st==='paused'?'Paused':(p==='sit'?'Stand':'Sit')+' at <b>'+clock(t+rem)+'</b>';
+    el.main.hidden=true;
+    document.title=fmt(rem)+' '+(p==='sit'?'sitting':'standing');
+  }
+  el.tSit.textContent=fmtMin(day.sit);el.tStand.textContent=fmtMin(day.stand);el.tSw.textContent=day.switches;
+}
+
+function tick(){
+  const t=Date.now(),k=dkey(new Date());
+  if(k!==dayKey){sync();saveDay(true);dayKey=k;day=blankDay();eng.totals.sit=0;eng.totals.stand=0;}
+  if(eng.tick(t)==='alarm')onAlarm();
+  sync();saveDay(false);render();
+  if(current==='history'&&t%15000<1000)renderHistory();
+}
+function startLoop(){
+  if(worker||window.__tickInt)return;
+  try{worker=new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},1000)'],{type:'text/javascript'})));worker.onmessage=tick;}
+  catch(e){worker=null;window.__tickInt=setInterval(tick,1000);}
+}
+function audio(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();}catch(e){}}
+function primary(){
+  audio();
+  const t=Date.now();
+  if(eng.status==='idle'){loadDay();sessionMode=mode();eng.start(startPos,cfg(),t);day.sessions++;}
+  else if(eng.status==='alarm'){
+    const od=eng.overdueMs(t);clearAlarm();eng.ack(t);sync();
+    day.switches++;day.resp.n++;day.resp.ms+=od;if(od<60000)day.resp.fast++;
+  }else return;
+  startLoop();saveDay(true);render();
+}
+el.main.addEventListener('click',primary);
+el.flipStart.addEventListener('click',()=>{startPos=flip(startPos);render();});
+el.pause.addEventListener('click',()=>{audio();const t=Date.now();eng.status==='paused'?eng.resume(t):eng.pause(t);sync();saveDay(true);render();});
+el.skip.addEventListener('click',()=>{audio();eng.skip(Date.now());sync();day.switches++;saveDay(true);render();});
+el.stop.addEventListener('click',()=>{eng.tick(Date.now());sync();clearAlarm();eng.stop();saveDay(true);render();});
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.repeat||current!=='timer')return;
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(['input','button','a','textarea','summary'].includes(tag))return;
+  if(eng.status==='idle'||eng.status==='alarm'){e.preventDefault();primary();}
+});
+
+function saveSettings(){store(PREFIX+'settings',{mode:mode(),sit:clampMin(el.cSit.value,30),stand:clampMin(el.cStand.value,20),sound:el.soundOn.checked});render();}
+document.querySelectorAll('input[name="mode"],#soundOn').forEach(i=>i.addEventListener('change',saveSettings));
+el.cSit.addEventListener('input',saveSettings);el.cStand.addEventListener('input',saveSettings);
+el.notifOn.addEventListener('change',()=>{
+  el.notifNote.hidden=true;if(!el.notifOn.checked)return;
+  const no=()=>{el.notifOn.checked=false;el.notifNote.hidden=false;el.notifNote.textContent='Notifications are blocked here. The chime and tab title still work.';};
+  try{if(!('Notification' in window))throw 0;Notification.requestPermission().then(r=>{if(r!=='granted')no();}).catch(no);}catch(e){no();}
+});
+
+/* History */
+function allDays(){
+  const out={};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&DAY_RE.test(k))out[k.slice(PREFIX.length)]=normDay(store(k));}}catch(e){}
+  if(eng.status!=='idle'||day.sit||day.stand)out[dayKey]=day;
+  return out;
+}
+function drawBars(id,lbId,items,max,goal){
+  max=max||1;
+  $(id).innerHTML=items.map(x=>{
+    const s=x.stand||0,i=x.sit||0;
+    return '<div class="col'+(s+i<60000?' none':'')+'" title="'+x.title+'">'+(i?'<div class="bar si" style="height:'+(i/max*100)+'%"></div>':'')+(s?'<div class="bar st" style="height:'+(s/max*100)+'%"></div>':'')+'</div>';
+  }).join('')+(goal&&goal<=max?'<div class="goal" style="bottom:'+(goal/max*100)+'%"><span>2 h</span></div>':'');
+  $(lbId).innerHTML=items.map(x=>'<span>'+(x.label||'')+'</span>').join('');
+}
+function renderHistory(){
+  const days=allDays(),now=new Date(),keys=Object.keys(days).sort();
+  const range=document.querySelector('input[name="range"]:checked').value;
+  let n=range==='week'?7:30;
+  if(range==='all'){const first=keys.find(k=>isUsed(days[k]));n=first?Math.max(7,Math.round((shift(now,0)-new Date(first+'T12:00'))/864e5)+1):7;}
+  const win=windowDays(days,now,n),a=summarize(win);
+  const prev=range==='all'?null:summarize(windowDays(days,shift(now,-n),n));
+  $('insights').innerHTML=insights(a,prev,n,range==='week'?'week':'month').map(s=>'<li>'+s+'</li>').join('');
+  const sk=streak(days,now);
+  $('sStreak').textContent=sk+(sk===1?' day':' days');
+  $('sDays').textContent=a.used+' of '+n;
+  $('sStood').textContent=fmtMin(a.stand);
+  $('sAvg').textContent=fmtMin(a.used?a.stand/a.used:0);
+
+  /* daily chart: per day up to 60 days, then per week */
+  let items;
+  const dfmt=d=>d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
+  if(n<=60){
+    const every=n<=7?1:n<=31?5:10;
+    items=win.map((x,i)=>({stand:x.r?x.r.stand:0,sit:x.r?x.r.sit:0,label:(n-1-i)%every===0?(n<=7?x.d.toLocaleDateString([],{weekday:'short'}):x.d.getDate()):'',title:dfmt(x.d)+': '+fmtMin(x.r?x.r.stand:0)+' standing, '+fmtMin(x.r?x.r.sit:0)+' sitting'}));
+    $('dailySub').textContent='Standing and sitting time each day, with the 2 hour standing target.';
+  }else{
+    items=[];
+    for(let i=0;i<win.length;i+=7){
+      const wk=win.slice(i,i+7),used=wk.filter(x=>isUsed(x.r)).length||1;
+      const st=wk.reduce((s,x)=>s+(x.r?x.r.stand:0),0)/used,si=wk.reduce((s,x)=>s+(x.r?x.r.sit:0),0)/used;
+      items.push({stand:st,sit:si,label:items.length%4===0?wk[0].d.toLocaleDateString([],{day:'numeric',month:'short'}):'',title:'Week of '+dfmt(wk[0].d)+': '+fmtMin(st)+' standing per day used'});
+    }
+    $('dailySub').textContent='Average standing and sitting per day used, by week, with the 2 hour standing target.';
+  }
+  const dmax=Math.max(4*3600000,...items.map(x=>(x.stand||0)+(x.sit||0)));
+  drawBars('chDaily','lbDaily',items,dmax,7200000);
+
+  const hrs=a.hourStand.map((s,h)=>({stand:s,sit:a.hourSit[h],label:h%6===0?String(h).padStart(2,'0')+':00':'',title:String(h).padStart(2,'0')+':00: '+fmtMin(s)+' standing, '+fmtMin(a.hourSit[h])+' sitting'}));
+  drawBars('chHours','lbHours',hrs,Math.max(...hrs.map(x=>x.stand+x.sit)),0);
+
+  const wk=a.wd.map((w,i)=>({stand:w.n?w.stand/w.n:0,label:WD[i].slice(0,3),title:WD[i]+': '+(w.n?fmtMin(w.stand/w.n)+' average over '+w.n+' day'+(w.n>1?'s':''):'no days yet')}));
+  drawBars('chWeek','lbWeek',wk,Math.max(3600000,...wk.map(x=>x.stand)),0);
+
+  const mt=a.mode.health+a.mode.focus+a.mode.custom,cols={health:'var(--stand)',focus:'var(--ink)',custom:'#a1a1a6'};
+  $('modeSplit').innerHTML=mt?['health','focus','custom'].map(k=>'<i style="width:'+(a.mode[k]/mt*100)+'%;background:'+cols[k]+'"></i>').join(''):'';
+  $('modeKey').innerHTML=['health','focus','custom'].map(k=>'<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+cols[k]+';margin-right:6px"></i>'+MODE_NAME[k]+' <b class="num">'+fmtMin(a.mode[k])+'</b></span>').join('');
+
+  const usedKeys=keys.filter(k=>isUsed(days[k])).reverse();
+  $('daysSum').textContent='All days ('+usedKeys.length+')';
+  $('empty').hidden=usedKeys.length>0;
+  $('list').innerHTML=usedKeys.map(k=>{const r=days[k],d=new Date(k+'T12:00');
+    return '<div class="row"><span class="d">'+dfmt(d)+'</span><span class="num">'+fmtMin(r.sit)+' sat</span><span class="num s">'+fmtMin(r.stand)+' stood</span><span class="num sw">'+r.switches+' switches</span></div>';}).join('');
+}
+document.querySelectorAll('input[name="range"]').forEach(i=>i.addEventListener('change',renderHistory));
+
+/* Backup */
+function hideBoxes(){['exportBox','importBox','clearAsk'].forEach(id=>$(id).hidden=true);}
+$('exportBtn').addEventListener('click',()=>{
+  hideBoxes();sync();saveDay(true);
+  const days={};Object.entries(allDays()).forEach(([k,v])=>{if(isUsed(v))days[k]=v;});
+  const txt=JSON.stringify({app:'desk-rhythm',version:1,days});
+  $('exportText').value=txt;$('exportBox').hidden=false;
+  const done=ok=>{$('exportMsg').textContent=ok?'Backup copied. Paste it into Restore backup in another browser or on your own copy of the site.':'Copy this text and paste it into Restore backup elsewhere.';if(!ok)$('exportText').select();};
+  try{navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false));}catch(e){done(false);}
+});
+$('importBtn').addEventListener('click',()=>{hideBoxes();$('importBox').hidden=false;$('importMsg').textContent='';$('importText').focus();});
+$('importGo').addEventListener('click',()=>{
+  let data;try{data=JSON.parse($('importText').value);}catch(e){$('importMsg').textContent='That isn\'t a Desk Rhythm backup. Copy the whole text and try again.';return;}
+  const src=data&&data.days&&typeof data.days==='object'?data.days:null;
+  if(!src){$('importMsg').textContent='That isn\'t a Desk Rhythm backup. Copy the whole text and try again.';return;}
+  let added=0;
+  Object.entries(src).forEach(([k,v])=>{
+    if(!/^\d{4}-\d\d-\d\d$/.test(k))return;
+    const inc=normDay(v),have=k===dayKey?day:normDay(store(PREFIX+k));
+    if(inc.sit+inc.stand>have.sit+have.stand){
+      if(k===dayKey){day=inc;eng.totals.sit=inc.sit;eng.totals.stand=inc.stand;}
+      store(PREFIX+k,inc);added++;
+    }
+  });
+  $('importMsg').textContent=added?'Restored '+added+' day'+(added>1?'s':'')+'.':'Nothing new to restore.';
+  renderHistory();render();
+});
+$('clearBtn').addEventListener('click',()=>{hideBoxes();$('clearAsk').hidden=false;});
+$('clearNo').addEventListener('click',()=>{$('clearAsk').hidden=true;});
+$('clearYes').addEventListener('click',()=>{
+  try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&DAY_RE.test(k))ks.push(k);}ks.forEach(unstore);}catch(e){}
+  day=blankDay();eng.totals.sit=0;eng.totals.stand=0;$('clearAsk').hidden=true;renderHistory();render();
+});
+
+/* Tabs */
+function route(){
+  const h=(location.hash||'#timer').slice(1);
+  current=['timer','history','research'].includes(h)?h:(/^r\d+$/.test(h)?'research':'timer');
+  ['timer','history','research'].forEach(v=>{$('view-'+v).hidden=v!==current;const a=$('tab-'+v);if(v===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  if(current==='history')renderHistory();
+}
+window.addEventListener('hashchange',route);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&eng.status!=='idle')tick();});
+window.addEventListener('beforeunload',()=>{sync();saveDay(true);});
+
+/* Pick up a session that was running when the tab closed or reloaded */
+function restore(){
+  const s=store(PREFIX+'session');
+  if(!s||!['running','paused','alarm'].includes(s.status)||Date.now()-(+s.savedAt||0)>3*3600000||!s.cfg){unstore(PREFIX+'session');return;}
+  eng.cfg={sit:clampMin(s.cfg.sit,30),stand:clampMin(s.cfg.stand,30)};eng.posture=s.posture==='stand'?'stand':'sit';
+  eng.phaseEnd=+s.phaseEnd||Date.now();eng.remaining=+s.remaining||0;eng.status=s.status==='paused'?'paused':'running';eng.last=Date.now();
+  sessionMode=MODE_NAME[s.mode]?s.mode:'health';
+  const r=document.querySelector('input[name="mode"][value="'+sessionMode+'"]');if(r)r.checked=true;
+  startLoop();tick();
+}
+
+(function init(){
+  const s=store(PREFIX+'settings');
+  if(s){const r=document.querySelector('input[name="mode"][value="'+s.mode+'"]');if(r)r.checked=true;el.cSit.value=s.sit||30;el.cStand.value=s.stand||20;el.soundOn.checked=s.sound!==false;}
+  loadDay();restore();route();render();
+})();
+</script>
+</body>
+</html>
