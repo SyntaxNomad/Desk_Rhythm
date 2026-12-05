@@ -2,7 +2,7 @@
 
 A sit–stand timer for standing desks. It tells you when to sit and when to stand, based on published research, and keeps a history of your days. You move the desk; it keeps time.
 
-**Live:** https://syntaxnomad.github.io/desk-rhythm
+**Live:**[ https://syntaxnomad.github.io/desk-rhythm](https://syntaxnomad.github.io/Desk_Rhythm/)
 
 ## Modes
 
